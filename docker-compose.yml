@@ -1,0 +1,28 @@
+version: "1.0"
+
+services:
+  server:
+    build:
+      context: ./express-backend
+    container_name: leetcode-server
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    ports:
+      - 3000:3000
+    depends_on:
+      - redis
+  worker:
+    build:
+      context: ./worker
+    container_name: leetcode-worker
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - redis
+  redis:
+    image: redis:alpine3.22
+    container_name: redis-compose
+    ports:
+      - 6379:6379

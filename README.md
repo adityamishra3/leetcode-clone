@@ -1,37 +1,53 @@
-## leetcode-clone (Redis-backed submission queue)
+# leetcode-clone (Redis-backed submission queue)
 
 This repository contains a minimal Express backend and a worker process that use Redis as a queue for submissions.
 
-Project layout
+## Project layout
 
 - `express-backend/` — TypeScript Express server that accepts submissions and pushes them to a Redis list (`submissions`).
-- `worker/` — TypeScript worker that BRPOP/BRPOPLPUSH or BRPOP blocks on the `submissions` list and processes submissions.
+- `worker/` — TypeScript worker that blocks on the `submissions` list and processes submissions.
 
-Prerequisites
+## Prerequisites
 
-- Node.js (recommend v16+ or v18+)
-- npm
-- Docker (to run Redis)
-- (optional) TypeScript installed globally, or use `npx tsc`
+- Docker (to run Redis and the worker)
+- Node.js and npm (for local development)
 
-Quick start
+---
 
-1. Start Redis with Docker (recommended)
+## Quick start: Using Docker
 
-Using a single container (recommended, works on Windows cmd.exe):
+### 1. Start Redis (Docker)
 
 ```cmd
-docker run --name leetcode-redis -p 6379:6379 -d redis:alpine3.22
+docker run --name leetcode-redis -p 6379:6379 -d redis:7.0-alpine
 ```
 
-This starts Redis and exposes it on the host at port 6379. To stop/remove it later:
+### 2. Build and run the worker (Docker)
+
+From the project root:
 
 ```cmd
-docker stop leetcode-redis
-docker rm leetcode-redis
+cd worker
+docker build -t leetcode-worker .
+docker run --rm --name worker --network host leetcode-worker
 ```
 
-Using docker-compose (create the file below as `docker-compose.yml` in the project root):
+> On Windows, if `--network host` does not work, remove it and ensure Redis is accessible at `localhost:6379` from inside the container.
+
+### 3. Run the Express backend (locally)
+
+```cmd
+cd express-backend
+npm install
+npx tsc
+node dist/index.js
+```
+
+---
+
+## Quick start: Using docker-compose
+
+Create a `docker-compose.yml` in the project root:
 
 ```yaml
 version: "3.8"
@@ -42,65 +58,51 @@ services:
     ports:
       - "6379:6379"
     restart: unless-stopped
-# Run:
-# docker compose up -d
+  worker:
+    build: ./worker
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+    # Uncomment for easier debugging:
+    # command: ["node", "index.js"]
+    # networks:
+    #   - default
 ```
 
-Verify Redis is running:
+Then run:
 
 ```cmd
-docker ps
-docker exec -it leetcode-redis redis-cli ping
-# should reply: PONG
+docker compose up --build
 ```
 
-2. Install and run the Express backend
+You can still run the Express backend locally as above, or add it as a service in `docker-compose.yml`.
 
-Open a terminal and run:
+---
 
-```cmd
-cd express-backend
-npm install
-# compile TypeScript to JS
-npx tsc
-# run compiled JS
-node dist/index.js
-```
-
-Notes:
-
-- The backend's `src/index.ts` connects to Redis using the default connection (127.0.0.1:6379). If your Redis host/port differ, update the code or set the appropriate connection options before connecting.
-
-3. Install and run the worker
-
-Open a second terminal and run:
-
-```cmd
-cd worker
-npm install
-npx tsc
-node dist/index.js
-```
-
-What these services do
+## What these services do
 
 - `express-backend` exposes POST /submit which pushes submissions onto a Redis list named `submissions`.
 - `worker` connects to Redis and uses a blocking pop (`BRPOP`) on the same `submissions` list to process submissions one-by-one.
 
-Example request (submit a job)
+## Example request (submit a job)
 
 ```cmd
 curl -X POST http://localhost:3000/submit -H "Content-Type: application/json" -d "{\"probemId\": 1, \"code\": \"console.log('hi')\", \"language\": \"js\"}"
 ```
 
-Troubleshooting
+## Troubleshooting
 
 - If the backend or worker fails to connect to Redis, ensure Docker Desktop is running and the Redis container is up and accessible on port 6379.
-- If you prefer not to install TypeScript globally, use `npx tsc` (as shown above) to compile.
-- If you get ESM/module errors, ensure you're using a Node version that supports ES modules (Node 16+). You can also run the code using `ts-node` (install with `npm i -D ts-node typescript`) and then `npx ts-node-esm src/index.ts`.
+- If you get ESM/module errors, ensure you're using a Node version that supports ES modules (Node 16+).
+- If you want to run everything in Docker, add the Express backend as a service in `docker-compose.yml`.
 
-Next steps / improvements
+## Next steps / improvements
 
 - Add `scripts` entries in each `package.json` (e.g. `build`, `start`) to simplify running.
 - Add a `docker-compose` service for the app + worker to simplify local development.
 - Add configuration (dotenv) for Redis host/port and other environment variables.
+
+---
+
+License: MIT

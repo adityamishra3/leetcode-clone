@@ -4,7 +4,12 @@ const PORT = 3000
 
 const app = express()
 app.use(express.json())
-const client = createClient()
+const client = createClient({
+  socket: {
+    host: process.env.REDIS_HOST || "127.0.0.1",
+    port: process.env.REDIS_PORT ? Number(process.env.REDIS_PORT) : 6379
+  }
+});
 
 app.post('/submit', async (req,res)=>{
     const probemId = req.body.probemId
